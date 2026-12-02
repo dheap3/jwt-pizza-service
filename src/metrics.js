@@ -6,7 +6,7 @@ const requests = { total: 0, GET: 0, POST: 0, PUT: 0, DELETE: 0 };
 const endpointLatency = { total: 0, count: 0 };
 // userId -> time of that user's last request; a user counts as active for 5 minutes after it
 const activeUsers = new Map();
-const ACTIVE_WINDOW_MS = Infinity;// 5 * 60 * 1000;
+const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
 const auth = { success: 0, failure: 0 };
 const purchases = {
   success: 0,
