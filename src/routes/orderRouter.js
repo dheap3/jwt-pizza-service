@@ -8,6 +8,8 @@ const orderRouter = express.Router();
 const metrics = require('../metrics.js');
 const logger = require('../logger.js');
 
+let enableChaos = false;
+
 
 orderRouter.docs = [
   {
@@ -115,5 +117,24 @@ orderRouter.post(
     }
   })
 );
+
+orderRouter.put(
+  '/chaos/:state',
+  authRouter.authenticateToken,
+  asyncHandler(async (req, res) => {
+    if (req.user.isRole(Role.Admin)) {
+      enableChaos = req.params.state === 'true';
+    }
+
+    res.json({ chaos: enableChaos });
+  })
+);
+
+orderRouter.post('/', (req, res, next) => {
+  if (enableChaos && Math.random() < 0.5) {
+    throw new StatusCodeError('Chaos monkey', 500);
+  }
+  next();
+});
 
 module.exports = orderRouter;
