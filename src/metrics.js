@@ -4,7 +4,9 @@ const os = require('os');
 // --- Metrics stored in memory ---
 const requests = { total: 0, GET: 0, POST: 0, PUT: 0, DELETE: 0 };
 const endpointLatency = { total: 0, count: 0 };
-const activeUsers = new Set();
+// userId -> time of that user's last request; a user counts as active for 5 minutes after it
+const activeUsers = new Map();
+const ACTIVE_WINDOW_MS = 5 * 60 * 1000;
 const auth = { success: 0, failure: 0 };
 const purchases = {
   success: 0,
@@ -31,6 +33,11 @@ function requestTracker(req, res, next) {
   res.on('finish', () => {
     endpointLatency.total += Date.now() - start;
     endpointLatency.count++;
+
+    // setAuthUser has run by now, so req.user is set for logged-in requests
+    if (req.user) {
+      activeUsers.set(req.user.id, Date.now());
+    }
   });
 
   next();
@@ -46,8 +53,9 @@ function authAttempt(success) {
 }
 
 // authRouter: call on successful login/register and on logout
+// (login/register requests carry no token yet, so requestTracker can't see the user)
 function userLoggedIn(userId) {
-  activeUsers.add(userId);
+  activeUsers.set(userId, Date.now());
 }
 function userLoggedOut(userId) {
   activeUsers.delete(userId);
@@ -145,8 +153,19 @@ function systemMetrics() {
 }
 
 // --- User metrics --- 
+// Drop anyone who hasn't made a request in the last 5 minutes, then count who's left
+function getActiveUserCount() {
+  const cutoff = Date.now() - ACTIVE_WINDOW_MS;
+  for (const [userId, lastSeen] of activeUsers) {
+    if (lastSeen < cutoff) {
+      activeUsers.delete(userId);
+    }
+  }
+  return activeUsers.size;
+}
+
 function userMetrics() {
-  return [createMetric('activeUsers', activeUsers.size, '1', 'gauge', 'asInt')];
+  return [createMetric('activeUsers', getActiveUserCount(), '1', 'gauge', 'asInt')];
 }
 
 // --- Auth metrics --- 
