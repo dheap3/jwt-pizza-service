@@ -15,6 +15,8 @@ app.use(metrics.requestTracker);
 //same with logging
 app.use(logger.httpLogger)
 app.use(setAuthUser);
+// after setAuthUser so it can see who is logged in
+app.use(metrics.activeUserTracker);
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');

@@ -19,8 +19,8 @@ class Logger {
         authorized: !!req.headers.authorization,
         user: this.userInfo(req.user),
 
-        reqBody: JSON.stringify(req.body),
-        resBody: JSON.stringify(resBody),
+        reqBody: this.bodyToString(req.body),
+        resBody: this.bodyToString(resBody),
         ip: req.ip,
       };
 
@@ -47,8 +47,8 @@ class Logger {
     this.log(level, 'factory', {
       user: this.currentUser(),
       statusCode,
-      reqBody: JSON.stringify(reqBody),
-      resBody: JSON.stringify(resBody),
+      reqBody: this.bodyToString(reqBody),
+      resBody: this.bodyToString(resBody),
     });
   }
 
@@ -88,6 +88,12 @@ class Logger {
     return text;
   }
 
+  // res.json() turns the body into a JSON string before res.send sees it.
+  // Stringifying it again would wrap it in quotes and add backslashes ("{\"message\"...}").
+  bodyToString(body) {
+    return typeof body === 'string' ? body : JSON.stringify(body);
+  }
+
    // Only the fields we want
   userInfo(user) {
     if (!user) {
@@ -107,6 +113,11 @@ class Logger {
   }
 
   sendLogToGrafana(event) {
+    // Jest sets NODE_ENV=test; keep test runs (local and CI) out of the real logs
+    if (process.env.NODE_ENV === 'test') {
+      return;
+    }
+
     const body = JSON.stringify(event);
     fetch(config.logging.endpointUrl, {
       method: 'POST',

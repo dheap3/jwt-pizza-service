@@ -33,13 +33,17 @@ function requestTracker(req, res, next) {
   res.on('finish', () => {
     endpointLatency.total += Date.now() - start;
     endpointLatency.count++;
-
-    // setAuthUser has run by now, so req.user is set for logged-in requests
-    if (req.user) {
-      activeUsers.set(req.user.id, Date.now());
-    }
   });
 
+  next();
+}
+
+// Express middleware: app.use(metrics.activeUserTracker) AFTER setAuthUser, so req.user is set.
+// It runs before the route, so a logout route's userLoggedOut() still gets the last word.
+function activeUserTracker(req, res, next) {
+  if (req.user) {
+    activeUsers.set(req.user.id, Date.now());
+  }
   next();
 }
 
@@ -252,6 +256,7 @@ function sendMetricsPeriodically(period) {
 
 module.exports = {
   requestTracker,
+  activeUserTracker,
   authAttempt,
   userLoggedIn,
   userLoggedOut,
