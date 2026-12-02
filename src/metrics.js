@@ -4,9 +4,7 @@ const os = require('os');
 // --- Metrics stored in memory ---
 const requests = { total: 0, GET: 0, POST: 0, PUT: 0, DELETE: 0 };
 const endpointLatency = { total: 0, count: 0 };
-// userId -> time of that user's last request; a user counts as active for 5 minutes after it
-const activeUsers = new Map();
-const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
+const activeUsers = new Set();
 const auth = { success: 0, failure: 0 };
 const purchases = {
   success: 0,
@@ -38,15 +36,6 @@ function requestTracker(req, res, next) {
   next();
 }
 
-// Express middleware: app.use(metrics.activeUserTracker) AFTER setAuthUser, so req.user is set.
-// It runs before the route, so a logout route's userLoggedOut() still gets the last word.
-function activeUserTracker(req, res, next) {
-  if (req.user) {
-    activeUsers.set(req.user.id, Date.now());
-  }
-  next();
-}
-
 // authRouter: call after login succeeds / fails
 function authAttempt(success) {
   if (success) {
@@ -57,9 +46,8 @@ function authAttempt(success) {
 }
 
 // authRouter: call on successful login/register and on logout
-// (login/register requests carry no token yet, so requestTracker can't see the user)
 function userLoggedIn(userId) {
-  activeUsers.set(userId, Date.now());
+  activeUsers.add(userId);
 }
 function userLoggedOut(userId) {
   activeUsers.delete(userId);
@@ -157,19 +145,8 @@ function systemMetrics() {
 }
 
 // --- User metrics --- 
-// Drop anyone who hasn't made a request in the last 5 minutes, then count who's left
-function getActiveUserCount() {
-  const cutoff = Date.now() - ACTIVE_WINDOW_MS;
-  for (const [userId, lastSeen] of activeUsers) {
-    if (lastSeen < cutoff) {
-      activeUsers.delete(userId);
-    }
-  }
-  return activeUsers.size;
-}
-
 function userMetrics() {
-  return [createMetric('activeUsers', getActiveUserCount(), '1', 'gauge', 'asInt')];
+  return [createMetric('activeUsers', activeUsers.size, '1', 'gauge', 'asInt')];
 }
 
 // --- Auth metrics --- 
@@ -256,7 +233,6 @@ function sendMetricsPeriodically(period) {
 
 module.exports = {
   requestTracker,
-  activeUserTracker,
   authAttempt,
   userLoggedIn,
   userLoggedOut,
